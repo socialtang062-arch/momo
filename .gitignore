@@ -1,0 +1,29 @@
+.DS_Store
+__pycache__/
+*.pyc
+.env
+platform/.env
+
+# 运行数据：账号、绘本元数据、对话记录、分享页（不公开）
+platform/data/*
+!platform/data/.gitkeep
+
+# 运行生成的大文件：PDF 页面、生成图、视频、拼接图
+platform/workspace/uploads/*
+platform/workspace/pages/*
+platform/workspace/generated/*
+platform/workspace/montages/*
+platform/workspace/script_refs/*
+platform/workspace/videos/*
+platform/workspace/video_refs/*
+platform/workspace/video_frames/*
+!platform/workspace/**/.gitkeep
+
+# 素材和中间产物
+charsheets/
+SnowBus_png/
+Links.zip
+*.pdf
+
+# 编译出来的二进制（pdf2png.sh 会用 pdf2png.swift 自动重新编译）
+pdf2png

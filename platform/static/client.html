@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分镜表确认 · 绘本 AI 创作平台</title>
+<link rel="stylesheet" href="/static/style.css?v=54">
+</head>
+<body class="client-body">
+  <header class="topbar client-topbar">
+    <div class="brand">
+      <span class="logo">🎬</span>
+      <div>
+        <h1>分镜表确认</h1>
+        <p class="sub" id="clientWho">加载中…</p>
+      </div>
+    </div>
+    <div class="client-actions">
+      <span class="status" id="clientStatus"></span>
+      <button class="ghost" id="clientRefresh">刷新</button>
+      <button class="ghost" id="clientLogout">退出登录</button>
+    </div>
+  </header>
+
+  <div class="client-layout">
+    <aside class="client-side">
+      <h3>我的绘本</h3>
+      <div id="clientBooks"></div>
+    </aside>
+    <main class="client-main">
+      <div id="clientEmpty" class="hint card">还没有分享给你的绘本。</div>
+      <section id="clientSheet" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2 id="clientBookName">绘本</h2>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="count" id="clientShotCount"></span>
+              <button class="primary" id="clientSave">保存修改</button>
+            </div>
+          </div>
+          <p class="hint">
+            下面是这本绘本的九宫格分镜表。可以直接修改文字内容（对白台词、画面描述等），
+            点「保存修改」提交给管理员。
+          </p>
+        </div>
+        <div id="clientGrid" class="shot-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/client.js?v=45"></script>
+</body>
+</html>

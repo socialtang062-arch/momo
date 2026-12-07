@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · 绘本 AI 创作平台</title>
+<link rel="stylesheet" href="/static/style.css?v=54">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="login-brand">
+      <span class="logo">📖</span>
+      <h1>绘本 AI 创作平台</h1>
+      <p class="sub">请登录后继续</p>
+    </div>
+    <label class="login-field">
+      <span>用户名</span>
+      <input type="text" id="loginUser" autocomplete="username" placeholder="请输入用户名">
+    </label>
+    <label class="login-field">
+      <span>密码</span>
+      <input type="password" id="loginPass" autocomplete="current-password" placeholder="请输入密码">
+    </label>
+    <button class="primary" id="loginBtn">登录</button>
+    <p class="login-error" id="loginError"></p>
+    <p class="login-hint">第一次使用？默认账号 <code>admin</code> / <code>admin123</code>，登录后请在左侧修改密码。</p>
+  </div>
+  <script src="/static/login.js?v=45"></script>
+</body>
+</html>

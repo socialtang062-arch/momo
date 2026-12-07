@@ -1,0 +1,56 @@
+[Unit]
+Description=Huiben picture-book platform
+Documentation=https://github.com/your-name/huiben
+# 开机自启，网络就绪后再启动
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=huiben
+Group=huiben
+WorkingDirectory=/opt/huiben
+EnvironmentFile=/etc/huiben/huiben.env
+
+# 启动命令
+#   --workers 4  ：四个进程一起跑。数据库必须是 PostgreSQL，
+#                  SQLite 在多进程下会互相抢锁。
+#   --timeout 600：生成视频可能要好几分钟，默认 30 秒太短。
+ExecStart=/opt/huiben/.venv/bin/uvicorn platform.app:app \
+    --host 127.0.0.1 \
+    --port 8000 \
+    --workers 4 \
+    --timeout 600 \
+    --proxy-headers \
+    --forwarded-allow-ips='127.0.0.1'
+
+# 崩溃后自动重启
+Restart=always
+RestartSec=5
+
+# 优雅退出：给正在生成的视频留时间
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+# 日志：journalctl -u huiben -f
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=huiben
+
+# ---------------------------------------------------------------------------
+# 加固：服务只需要读写自己的目录
+# ---------------------------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/opt/huiben /var/lib/huiben
+
+# 资源上限：别让一个失控的生成任务把机器吃满
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

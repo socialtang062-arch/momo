@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>绘本 AI 创作平台</title>
+<link rel="stylesheet" href="/static/style.css?v=55">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar">
+  <div class="side-block">
+    <div class="side-head">
+      <span>绘本项目</span>
+      <button class="side-add" id="addBookBtn" title="添加绘本">＋</button>
+    </div>
+    <div id="bookList" class="book-list"></div>
+  </div>
+
+  <div class="side-block" id="shareBlock">
+    <div class="side-head">
+      <span>分享给账号</span>
+      <button class="side-add" id="refreshSharesBtn" title="刷新">⟳</button>
+    </div>
+    <div id="shareList" class="share-list"></div>
+  </div>
+
+  <div class="side-block" id="htmlShareBlock">
+    <div class="side-head">
+      <span>HTML 分享页</span>
+      <button class="side-add" id="refreshHtmlSharesBtn" title="刷新">⟳</button>
+    </div>
+    <div id="htmlShareList" class="share-list"></div>
+    <button class="side-share-btn" id="openHtmlShareBtn">＋ 生成 HTML 分享页</button>
+  </div>
+
+  <div class="side-block" id="convBlock">
+    <div class="side-head">
+      <span>对话记录</span>
+      <button class="side-add" id="addConvBtn" title="新建对话">＋</button>
+    </div>
+    <div id="convList" class="conv-list"></div>
+    <div id="convPanel" class="conv-panel"></div>
+    <div class="conv-input-row">
+      <input type="text" id="convInput" placeholder="记一笔…（Enter 发送）">
+      <button class="side-add" id="convSend" title="发送">↩</button>
+    </div>
+  </div>
+
+  <div class="side-block">
+    <div class="side-head">
+      <span>账号管理</span>
+      <button class="side-add" id="addUserBtn" title="添加账号">＋</button>
+    </div>
+    <div id="userList" class="user-list"></div>
+  </div>
+
+  <div class="side-foot">
+    <div class="me" id="meBox">未登录</div>
+    <div class="side-foot-btns">
+      <a class="ghost mini" href="/client" target="_blank">前台页面</a>
+      <button class="ghost mini" id="logoutBtn">退出</button>
+    </div>
+  </div>
+</aside>
+
+<div class="app-main">
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">📖</span>
+    <div>
+      <h1>绘本 AI 创作平台</h1>
+      <p class="sub" id="configLine">连接中…</p>
+    </div>
+  </div>
+  <div class="steps">
+    <span class="step active" data-tab="pdf">1 PDF 转图</span>
+    <span class="step" data-tab="charsheet">2 角色设定图</span>
+    <span class="step" data-tab="storyboard">3 分镜脚本</span>
+    <span class="step" data-tab="frames">4 分镜图</span>
+    <span class="step" data-tab="shotboard">5 分镜表</span>
+    <span class="step" data-tab="video">6 视频生成</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 1. PDF ============ -->
+  <section class="panel active" id="panel-pdf">
+    <div class="card">
+      <h2>1 · 上传 PDF 并转换为 PNG</h2>
+      <div class="upload-row">
+        <input type="file" id="pdfFile" accept="application/pdf">
+        <label class="inline">渲染倍率
+          <input type="number" id="pdfScale" value="2.5" min="1" max="6" step="0.5">
+        </label>
+        <button class="primary" id="uploadBtn">上传并转换</button>
+        <button id="rerenderBtn" class="ghost" disabled>按新倍率重渲染</button>
+      </div>
+      <p class="hint">倍率 1 = 72 DPI，2.5 ≈ 180 DPI，4 ≈ 288 DPI。</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>页面预览</h2>
+        <span class="count" id="pageCount"></span>
+      </div>
+      <div class="upload-row">
+        <input type="file" id="pageFiles" accept="image/*" multiple>
+        <button id="addPagesBtn">上传图片</button>
+        <button id="clearPagesBtn" class="ghost" disabled>清空页面</button>
+        <span class="status" id="pageStatus"></span>
+      </div>
+      <p class="hint">除了 PDF 转出来的页面，也可以直接上传图片当页面用；点页面右下角的「删除」可以单独去掉一张。</p>
+      <div id="pageGrid" class="grid pages"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>拼接成一张完整的图片</h2>
+        <span class="count" id="stitchCount"></span>
+      </div>
+      <p class="hint">
+        重新挑选需要的页面，按顺序拼成一张完整的大图（整本书或一个跨页）。
+        拼接好的图片会存下来，在第 3 步可以选择「按拼接图生成」而不是「按原 PDF 生成」。
+      </p>
+      <div class="upload-row">
+        <button class="ghost" id="pickStitchPages">选择要拼接的页面</button>
+        <button class="primary" id="stitchDo" disabled>拼接成一张图</button>
+        <label class="inline">拼接方式
+          <select id="stitchMode">
+            <option value="vertical">上下拼接（竖排，像翻书）</option>
+            <option value="horizontal">左右拼接（横排）</option>
+            <option value="grid">网格拼接</option>
+          </select>
+        </label>
+        <span class="status" id="stitchStatus"></span>
+      </div>
+      <p class="hint" id="stitchSelection">还没有选择页面。</p>
+      <div id="stitchGrid" class="grid results"></div>
+    </div>
+  </section>
+
+  <!-- ============ 2. Character sheets ============ -->
+  <section class="panel" id="panel-charsheet">
+    <div class="card">
+      <div class="card-head">
+        <h2>2 · 生成角色设定图</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="count" id="charTotalCount"></span>
+          <button class="ghost" id="addCharWorkspace">+ 添加工作区</button>
+        </div>
+      </div>
+      <p class="hint">
+        每个工作区互相独立：参考图可同时来自 PDF 页面和已生成图片。
+        提示词<strong>整段作为一条提示词</strong>生成一张角色设定图；
+        可自由添加 / 删除工作区，再用「批量生成全部」一次跑完。
+      </p>
+      <div class="action-row">
+        <button class="primary" id="charBatchGenerate">批量生成全部</button>
+        <button class="ghost" id="charBatchGenerateEmpty">仅生成有提示词的工作区</button>
+        <span class="status" id="charBatchStatus"></span>
+      </div>
+    </div>
+
+    <div id="charWorkspaces"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>全部生成结果</h2>
+        <div class="download-bar">
+          <span class="count" id="charCountOut"></span>
+          <button class="ghost" id="charUploadBtn">上传图片</button>
+          <input type="file" id="charUploadInput" accept="image/*" multiple hidden>
+          <button class="ghost" id="charSelectAllToggle">全选 / 取消</button>
+          <button class="ghost" id="charDownloadAll">下载全部</button>
+          <button class="ghost" id="charDownloadSelected">下载选中</button>
+        </div>
+      </div>
+      <p class="hint">可以上传现成的图片，它们和生成的结果放在一起，可以当作参考图或分镜表里的画面。</p>
+      <div id="charResults" class="grid results"></div>
+    </div>
+  </section>
+
+  <!-- ============ 3. Storyboard ============ -->
+  <section class="panel" id="panel-storyboard">
+    <div class="card">
+      <h2>3 · 分镜脚本设计</h2>
+      <p class="hint">
+        使用视觉模型读取 PDF 的<strong>文字 + 插图</strong>，生成逐镜分镜脚本。
+        选一个支持看图的模型（如 gpt-4o），画面描述才会和绘本插图对得上。
+        也可以直接上传已有的脚本文件（.md / .txt / .csv / .docx）。
+      </p>
+      <div class="preset-row">
+        <label class="inline">模型
+          <select id="sbModel"></select>
+        </label>
+        <label class="inline">素材来源
+          <select id="sbSource">
+            <option value="pdf">按原 PDF 生成（逐页附图）</option>
+            <option value="stitch">按拼接的图片生成</option>
+          </select>
+        </label>
+        <label class="inline" id="sbStitchWrap">拼接图
+          <select id="sbStitch"></select>
+        </label>
+      </div>
+      <p class="hint" id="sbSourceHint">
+        「按原 PDF 生成」：把 PDF 的文字和每一页插图一起交给模型，逐页写分镜。
+        「按拼接的图片生成」：只把第 1 步拼好的那一张大图交给模型，
+        模型按页面顺序从上到下读这张图来写分镜。
+      </p>
+      <div class="preset-row">
+        <label class="inline">思考强度
+          <select id="sbThinking">
+            <option value="disabled">关闭（推荐，快且省）</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+            <option value="default">模型默认</option>
+          </select>
+        </label>
+        <label class="inline">最大 token 数
+          <select id="sbMaxTokens">
+            <option value="8000">8000</option>
+            <option value="16000">16000</option>
+            <option value="32000">32000（推荐）</option>
+            <option value="64000">64000</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">
+        Claude Opus 这类「会先思考」的模型会把一部分额度用在推理上。
+        如果额度太小，脚本会写不出来 —— 「最大 token 数」建议保持 32000。
+        「思考强度」调成「关闭」速度最快，也最省。
+      </p>
+      <div class="prompt-row">
+        <textarea id="sbPrompt" rows="6" placeholder="留空则使用内置分镜模板。可自定义，例如：请用英文输出，并为每个镜头补上镜头运动描述和音效建议。"></textarea>
+      </div>
+      <div class="preset-row">
+        <select id="sbPreset"><option value="">— 已保存的提示词 —</option></select>
+        <input id="sbPresetName" placeholder="保存为…">
+        <button class="ghost" id="saveSbPreset">保存提示词</button>
+        <button class="link danger" id="delSbPreset">删除</button>
+      </div>
+      <div class="action-row">
+        <button class="primary" id="genSbBtn">生成分镜脚本</button>
+        <button class="ghost" id="uploadSbBtn">上传脚本文件</button>
+        <input type="file" id="sbFile" accept=".md,.markdown,.txt,.text,.csv,.docx" hidden>
+        <span class="status" id="sbStatus"></span>
+      </div>
+      <div class="sub-card">
+        <div class="card-head">
+          <h3>参考图（可选）</h3>
+          <div class="download-bar">
+            <span class="count" id="sbRefsCount"></span>
+            <button class="ghost" id="sbRefsUpload">上传图片</button>
+            <button class="ghost" id="sbRefsClear">清空</button>
+            <input type="file" id="sbRefsFile" accept="image/*" multiple hidden>
+          </div>
+        </div>
+        <p class="hint">
+          这些图会和 PDF 全文一起交给模型：先由视觉模型看懂参考图（角色设定、画风、分镜表格等），
+          再据此写分镜脚本。不上传则只根据 PDF 生成。
+        </p>
+        <div id="sbRefsGrid" class="grid refs"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>分镜脚本</h2>
+        <div class="download-bar">
+          <button class="ghost" id="copySb">复制全文</button>
+          <button class="ghost" id="exportSbMd">导出 Markdown</button>
+          <button class="ghost" id="exportSbTxt">导出 TXT</button>
+          <button class="ghost" id="exportSbJson">导出 JSON</button>
+        </div>
+      </div>
+      <div id="sbOutput" class="markdown"><p class="empty">尚未生成分镜脚本</p></div>
+
+      <div class="sub-card">
+        <div class="card-head">
+          <h3>镜头清单</h3>
+          <div class="download-bar">
+            <span class="count" id="sbShotsCount"></span>
+            <button class="ghost" id="sbAddShot">+ 添加空白行</button>
+            <button class="ghost" id="sbSaveVersion">保存为版本</button>
+          </div>
+        </div>
+        <p class="hint">
+          点「×」可以删掉某一行镜头（会同步删掉脚本里的那一行），
+          点「+ 添加空白行」可以在脚本表格末尾加一个空行。
+          每一格都可以直接改，失焦后自动写回脚本。
+          改完点「保存为版本」，再到下面的版本列表里点「用于分镜表」确认，
+          第 5 部分就会用这一版。
+        </p>
+        <div class="table-wrap">
+          <table class="shot-table" id="sbShotTable">
+            <thead>
+              <tr></tr>
+            </thead>
+            <tbody id="sbShotRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sub-card">
+        <div class="card-head">
+          <h3>已保存的版本</h3>
+          <div class="download-bar">
+            <button class="ghost" id="sbVersionsRefresh">刷新</button>
+          </div>
+        </div>
+        <p class="hint">
+          「用于分镜表」= 确认这一版，之后第 5 部分就按它排版。
+        </p>
+        <div id="sbVersionsList" class="version-list">
+          <p class="empty">还没有保存过版本</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. Storyboard frames ============ -->
+  <section class="panel" id="panel-frames">
+    <div class="card">
+      <div class="card-head">
+        <h2>4 · 生成分镜图</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="count" id="framesTotalCount"></span>
+          <button class="ghost" id="addWorkspace">+ 添加工作区</button>
+        </div>
+      </div>
+      <p class="hint">
+        <strong>快速开始：</strong>先选 PDF 页面 → 每个画面自动生成一个工作区
+        （参考图 = 该页面 + 全部已生成图）；
+        再选一个已保存的提示词 → 自动套用到所有工作区。
+        每个工作区依然可以单独修改参考图和提示词。
+      </p>
+
+      <!-- --- 批量设置 --- -->
+      <div class="batch-setup">
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">1</span>
+            <strong>选择 PDF 画面</strong>
+            <span class="count" id="framesPagePickCount"></span>
+          </div>
+          <div class="action-row" style="margin-bottom:8px">
+            <button class="ghost" id="framesPickPages">选择 PDF 页面…</button>
+            <button class="ghost" id="framesPickAllPages">全选页面</button>
+            <button class="link danger" id="framesClearSetup">清空</button>
+          </div>
+          <div id="framesPagePreview" class="grid small"></div>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">2</span>
+            <strong>选择已生成的图片</strong>
+            <span class="count" id="framesGenPickCount"></span>
+          </div>
+          <div class="action-row" style="margin-bottom:8px">
+            <button class="ghost" id="framesPickGenerated">选择已生成图…</button>
+            <button class="primary" id="framesApplyGenerated">应用到所有工作区作为参考图</button>
+          </div>
+          <p class="hint" style="margin:0">
+            选中的图片会**追加**到每个工作区的参考图里，<strong>已有的参考图不会被清掉</strong>。
+          </p>
+          <div id="framesGenPreview" class="grid small"></div>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">3</span>
+            <strong>选择已保存的提示词</strong>
+            <span class="count" id="framesPresetName"></span>
+          </div>
+          <div class="preset-row" style="margin-bottom:0">
+            <select id="framesPreset"><option value="">— 已保存的提示词 —</option></select>
+            <button class="ghost" id="framesApplyPreset">应用到所有工作区</button>
+            <button class="link danger" id="framesDelPreset">删除</button>
+          </div>
+          <p class="hint" style="margin:8px 0 0">
+            应用后所有工作区的提示词都会被替换成所选模板，之后仍可单独编辑。
+          </p>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">4</span>
+            <strong>生成</strong>
+          </div>
+          <div class="action-row" style="margin-bottom:0">
+            <button class="primary" id="batchGenerate">批量生成全部</button>
+            <button class="ghost" id="batchGenerateEmpty">仅生成有提示词的工作区</button>
+            <span class="status" id="batchStatus"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="workspaces"></div>
+
+    <!-- --- 汇总 --- -->
+    <div class="card">
+      <div class="card-head">
+        <h2>全部生成结果</h2>
+        <div class="download-bar">
+          <span class="count" id="frameAllCountOut"></span>
+          <span class="count" id="downloadCount"></span>
+          <button class="ghost" id="frameUploadBtn">上传图片</button>
+          <input type="file" id="frameUploadInput" accept="image/*" multiple hidden>
+          <button class="ghost" id="selectAllToggle">全选 / 取消</button>
+          <button class="ghost" id="downloadSelected">下载选中</button>
+          <button class="primary" id="downloadAll">下载全部 (ZIP)</button>
+        </div>
+      </div>
+      <p class="hint">
+        点击图片左上角的圆形按钮可勾选，勾选后「下载选中」会打包成一个 ZIP；每张图右下角也有单独的下载箭头。
+        也可以上传现成的图片，它们会进入同一个结果池，可当参考图用，也能加进分镜表。
+      </p>
+      <div id="frameResultsAll" class="grid results"></div>
+    </div>
+  </section>
+
+  <!-- ============ 5. Storyboard sheet ============ -->
+  <section class="panel" id="panel-shotboard">
+    <div class="card">
+      <div class="card-head">
+        <h2>5 · 分镜表</h2>
+        <div class="download-bar">
+          <span class="count" id="shotboardCount"></span>
+          <div class="view-toggle" role="group" aria-label="视图切换">
+            <button class="vt-btn active" data-shot-view="table">表格</button>
+            <button class="vt-btn" data-shot-view="grid">九宫格</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">
+        点「从生成结果添加」会弹出图片选择框，按你点击的先后顺序排成
+        <strong>第 1 镜、第 2 镜…</strong>，确认后生成整张分镜表。
+        表格内容来自第 3 部分的分镜脚本，可直接编辑。
+      </p>
+      <div class="action-row">
+        <button class="primary" id="shotboardAddImages">从生成结果添加</button>
+        <button class="ghost" id="shotboardUploadBtn">上传画面</button>
+        <input type="file" id="shotboardUploadInput" accept="image/*" multiple hidden>
+        <button class="ghost" id="shotboardUseScript">按分镜脚本排版</button>
+        <button class="ghost" id="shotboardClear">清空</button>
+        <span class="status" id="shotboardStatus"></span>
+      </div>
+      <div class="action-row">
+        <button class="primary" id="shotboardExportPdf">下载 PDF</button>
+        <button class="primary" id="shotboardExportPng">下载 PNG</button>
+        <label class="inline">PDF 排版
+          <select id="shotboardPdfCols">
+            <option value="1">一行 1 个</option>
+            <option value="2">一行 2 个</option>
+            <option value="3">一行 3 个</option>
+            <option value="4">一行 4 个</option>
+          </select>
+        </label>
+        <label class="inline">每页
+          <select id="shotboardPdfRows">
+            <option value="1">1 行</option>
+            <option value="2">2 行</option>
+            <option value="3">3 行</option>
+          </select>
+        </label>
+        <label class="inline">PNG 清晰度
+          <select id="shotboardPngDpi">
+            <option value="150">标准 150 DPI</option>
+            <option value="300">高清 300 DPI</option>
+            <option value="400">超清 400 DPI</option>
+          </select>
+        </label>
+        <button class="ghost" id="shotboardExportMdAll">导出 Markdown</button>
+        <button class="ghost" id="shotboardExportCsvAll">导出 CSV</button>
+        <button class="ghost" id="shotboardExportJson">导出 JSON</button>
+        <button class="ghost" id="shotboardExportTxt">导出 TXT</button>
+        <span class="status" id="shotboardExportStatus"></span>
+      </div>
+      <p class="hint">
+        <strong>下载 PDF</strong>：默认<strong>一行 3 个镜头、一页 2 行</strong>（每页 6 镜），
+        横排页面，格子上面是图、下面是文字；可在「PDF 排版」里改成一页几行几个。
+        最后附一页镜头清单总表。
+        PDF 里<strong>只包含你在九宫格下用字段按钮打开的那几项</strong>，没打开的字段不会出现在文件里。
+      </p>
+      <p class="hint">
+        <strong>下载 PNG</strong>：排版和 PDF 完全一样，但每一页都会渲染成一张 PNG 图片，
+        全部装在一个 ZIP 里（文件名是「第 N 页.png」）。
+        「PNG 清晰度」里可以选 150 DPI（看图够用）、300 DPI（打印清晰）或 400 DPI（超大图）。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>画面顺序</h2>
+        <span class="count" id="shotboardImageCount"></span>
+      </div>
+      <p class="hint">
+        拖动可调整顺序；点图片右上角的 × 可移除。
+        每一格「画面」都可以放多张图：点图片上的 <b>+</b> 上传更多，
+        点某张图上的 × 删掉那一张。
+      </p>
+      <div id="shotboardImages" class="shot-strip"></div>
+    </div>
+
+    <div class="card" id="shotboardTableCard">
+      <div class="card-head">
+        <h2>分镜脚本表格</h2>
+        <div class="download-bar">
+          <button class="ghost" id="shotboardExportMd">导出 Markdown</button>
+          <button class="ghost" id="shotboardExportCsv">导出 CSV</button>
+          <button class="ghost" id="shotboardAddRow">加一行</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+          <table class="shot-table" id="shotboardTable">
+            <thead>
+              <tr></tr>
+            </thead>
+            <tbody id="shotboardRows"></tbody>
+          </table>
+      </div>
+    </div>
+
+    <div class="card" id="shotboardGridCard" hidden>
+      <div class="card-head">
+        <h2>分镜宫格</h2>
+        <div class="download-bar">
+          <span class="count" id="shotboardGridCount"></span>
+          <label class="inline">每行
+            <select id="shotboardCols">
+              <option value="3">3 张</option>
+              <option value="2">2 张</option>
+              <option value="4">4 张</option>
+              <option value="1">1 张</option>
+            </select>
+          </label>
+          <button class="ghost" id="shotboardExportMd2">导出 Markdown</button>
+          <button class="ghost" id="shotboardExportCsv2">导出 CSV</button>
+        </div>
+      </div>
+      <p class="hint">大图排版，下面是这一镜的脚本文字。点文字可就地编辑。</p>
+
+      <div class="field-toggles">
+        <span class="ft-label">显示字段</span>
+        <div class="ft-chips" id="shotboardFieldToggles"></div>
+        <button class="link" id="shotboardFieldsAll">全显示</button>
+        <button class="link" id="shotboardFieldsNone">全隐藏</button>
+        <button class="link danger" id="shotboardFieldsReset">恢复默认</button>
+      </div>
+
+      <div id="shotboardGrid" class="shot-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ 6. Video ============ -->
+  <section class="panel" id="panel-video">
+    <div class="card">
+      <div class="card-head">
+        <h2>6 · 视频生成</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="count" id="videoTotalCount"></span>
+          <button class="ghost" id="addVideoWorkspace">+ 添加工作区</button>
+        </div>
+      </div>
+      <p class="hint">
+        用 <strong>Seedance 2.0</strong> 把分镜表里的每一镜变成一段视频。
+        每个工作区放一个镜头的<strong>参考图</strong>和<strong>提示词</strong>，
+        互相独立，可以单独生成，也可以一键批量生成全部。
+      </p>
+      <p class="hint">
+        <strong>注意</strong>：视频生成是<strong>收费</strong>的，只有点了「生成视频」按钮才会真正调用模型。
+      </p>
+
+      <!-- --- 通用提示词 --- -->
+      <div class="card" style="margin-top:0">
+        <div class="card-head">
+          <h2>通用提示词</h2>
+          <span class="count">对每一镜都生效</span>
+        </div>
+        <p class="hint" style="margin-top:0">
+          这是所有镜头<strong>共用</strong>的那部分提示词（画风、光线、镜头质感等）。
+          可以存成模板复用；点「应用到所有工作区」后，每个工作区的「通用提示词」都会变成这里的内容。
+        </p>
+        <div class="prompt-row">
+          <textarea id="videoGeneral" rows="5"
+            placeholder="例如：&#10;延续参考图中的角色形象与场景风格，生成绘本动画镜头。&#10;保留原画笔触与柔和上色，动作自然细腻（微动作、次级运动），&#10;镜头缓慢推进或平移，不夸张变形。柔和自然光，色彩明亮，16:9。"></textarea>
+        </div>
+        <div class="preset-row" style="margin-bottom:0">
+          <select id="videoGeneralPreset"><option value="">— 已保存的提示词 —</option></select>
+          <input id="videoGeneralPresetName" placeholder="保存为…">
+          <button class="ghost" id="videoSaveGeneralPreset">保存为模板</button>
+          <button class="link danger" id="videoDelGeneralPreset">删除模板</button>
+          <button class="primary" id="videoApplyGeneral">应用到所有工作区</button>
+        </div>
+      </div>
+
+      <!-- --- 批量设置 --- -->
+      <div class="batch-setup">
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">1</span>
+            <strong>从分镜表导入</strong>
+            <span class="count" id="videoImportCount"></span>
+          </div>
+          <div class="action-row" style="margin-bottom:8px">
+            <button class="ghost" id="videoImportSheet">从分镜表导入全部镜头</button>
+            <button class="ghost" id="videoImportShots">从已生成图导入</button>
+            <button class="link danger" id="videoClearSetup">清空</button>
+          </div>
+          <p class="hint" style="margin:0">
+            导入后每个镜头自动建一个工作区：参考图 = 这一镜的画面，
+            <strong>分镜提示词</strong> = 这一镜的画面、动作、对白等（Markdown 格式），
+            <strong>通用提示词</strong> = 上面「通用提示词」框里的内容，
+            <strong>时长</strong> = 按这一镜的时长自动向上取整（不足 5 秒按 5 秒）。
+          </p>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">2</span>
+            <strong>选择全部图片</strong>
+            <span class="count" id="videoExtraCount"></span>
+          </div>
+          <div class="action-row" style="margin-bottom:8px">
+            <button class="ghost" id="videoPickAllImages">选择全部图片…</button>
+            <button class="ghost" id="videoSelectEveryImage">全选</button>
+            <button class="primary" id="videoApplyExtraRefs">应用到所有工作区</button>
+            <button class="link danger" id="videoClearExtraRefs">清空</button>
+          </div>
+          <p class="hint" style="margin:0">
+            选中的图片会<strong>追加</strong>到每个工作区的参考图里，
+            <strong>已有的参考图不会被覆盖或清掉</strong>。
+          </p>
+          <div id="videoExtraPreview" class="grid small"></div>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">3</span>
+            <strong>模型与参数</strong>
+          </div>
+          <div class="action-row" style="margin-bottom:0">
+            <label class="inline">模型
+              <select id="videoModel"></select>
+            </label>
+            <label class="inline">时长
+              <input type="number" id="videoDuration" min="4" max="15" step="1"
+                     value="8" style="width:76px">
+              秒
+            </label>
+            <label class="inline">尺寸
+              <select id="videoSize">
+                <option value="16:9">16:9</option>
+                <option value="9:16">竖版 9:16</option>
+                <option value="1:1">1:1</option>
+                <option value="4:3">4:3</option>
+                <option value="3:4">3:4</option>
+              </select>
+            </label>
+            <label class="inline">清晰度
+              <select id="videoResolution">
+                <option value="480p">480p（默认）</option>
+                <option value="720p">720p</option>
+                <option value="1080p">1080p</option>
+              </select>
+            </label>
+            <span class="count" id="videoFrameNote" style="display:none"></span>
+          </div>
+          <div class="preset-row" style="margin:10px 0 0">
+            <select id="videoPreset"><option value="">— 通用提示词模板 —</option></select>
+            <button class="ghost" id="videoApplyPreset">套用到通用提示词</button>
+            <button class="link danger" id="videoDelPreset">删除</button>
+          </div>
+        </div>
+
+        <div class="batch-step">
+          <div class="batch-step-head">
+            <span class="step-no">4</span>
+            <strong>生成</strong>
+          </div>
+          <div class="action-row" style="margin-bottom:0">
+            <button class="primary" id="videoBatchGenerate">批量生成全部</button>
+            <button class="ghost" id="videoBatchGenerateEmpty">仅生成有提示词的工作区</button>
+            <span class="status" id="videoBatchStatus"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="videoWorkspaces"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>全部视频</h2>
+        <div class="download-bar">
+          <span class="count" id="videoAllCount"></span>
+          <button class="ghost" id="videoDownloadAll">下载全部 (ZIP)</button>
+        </div>
+      </div>
+      <p class="hint">
+        点视频可以直接播放；也可以下载单个视频，或把这一本书的全部视频打包成 ZIP。
+      </p>
+      <div id="videoResults" class="grid results"></div>
+    </div>
+  </section>
+</main>
+</div><!-- /app-main -->
+</div><!-- /app-shell -->
+
+<!-- ============ 添加绘本 ============ -->
+<div class="modal" id="bookModal">
+  <div class="modal-box small">
+  <div class="modal-head">
+    <h3>添加绘本</h3>
+    <button class="link" id="bookModalClose">关闭</button>
+  </div>
+  <div class="modal-body">
+    <label class="field">
+      <span>绘本名称</span>
+      <input type="text" id="bookName" placeholder="例如：雪地巴士">
+    </label>
+  </div>
+  <div class="modal-foot">
+    <span></span>
+    <button class="primary" id="bookCreate">创建</button>
+  </div>
+  </div>
+</div>
+
+<!-- ============ 添加账号 ============ -->
+<div class="modal" id="userModal">
+  <div class="modal-box small">
+  <div class="modal-head">
+    <h3>添加账号</h3>
+    <button class="link" id="userModalClose">关闭</button>
+  </div>
+  <div class="modal-body">
+    <label class="field">
+      <span>用户名</span>
+      <input type="text" id="userName" placeholder="登录用的账号">
+    </label>
+    <label class="field">
+      <span>密码</span>
+      <input type="password" id="userPass" placeholder="至少 4 位">
+    </label>
+    <label class="field">
+      <span>权限</span>
+      <select id="userRole">
+        <option value="client">前台账号（只看九宫格分镜表，可编辑）</option>
+        <option value="admin">管理员（完整的 1-5 步后台）</option>
+      </select>
+    </label>
+  </div>
+  <div class="modal-foot">
+    <span></span>
+    <button class="primary" id="userCreate">创建账号</button>
+  </div>
+  </div>
+</div>
+
+<!-- ============ 分享绘本 ============ -->
+<div class="modal" id="shareModal">
+  <div class="modal-box small">
+  <div class="modal-head">
+    <h3>把分镜表发给账号</h3>
+    <button class="link" id="shareModalClose">关闭</button>
+  </div>
+  <div class="modal-body">
+    <p class="hint">选择账号后，对方登录「前台页面」就能看到这本绘本的九宫格分镜表，并可以编辑文字。</p>
+    <div id="shareUserList" class="share-picker"></div>
+  </div>
+  <div class="modal-foot">
+    <span id="shareCurrent"></span>
+    <button class="primary" id="shareConfirm">分享</button>
+  </div>
+  </div>
+</div>
+
+<!-- ============ HTML 分享页 ============ -->
+<div class="modal" id="htmlShareModal">
+  <div class="modal-box">
+  <div class="modal-head">
+    <h3>生成 HTML 分享页</h3>
+    <button class="link" id="htmlShareModalClose">关闭</button>
+  </div>
+  <div class="modal-body">
+    <p class="hint">
+      勾选几本绘本，把它们的分镜表做成一个<strong>单独的 HTML 文件</strong>（图片已经放进文件里），
+      发给别人就能直接打开，不需要登录。
+    </p>
+    <label class="field">
+      <span>页面标题</span>
+      <input type="text" id="htmlShareTitle" placeholder="例如：雪地巴士 · 分镜表">
+    </label>
+    <div class="field">
+      <span>选择绘本</span>
+      <div id="htmlShareProjectList" class="share-picker"></div>
+    </div>
+    <div class="field">
+      <span>已经生成的分享页</span>
+      <div id="htmlSharePageList" class="share-picker"></div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <span id="htmlShareStatus" class="status"></span>
+    <button class="primary" id="htmlShareCreate">生成分享页</button>
+  </div>
+  </div>
+</div>
+
+<!-- ============ 修改密码 ============ -->
+<div class="modal" id="passModal">
+  <div class="modal-box small">
+  <div class="modal-head">
+    <h3>修改密码</h3>
+    <button class="link" id="passModalClose">关闭</button>
+  </div>
+  <div class="modal-body">
+    <label class="field">
+      <span>账号</span>
+      <input type="text" id="passUserName" readonly>
+    </label>
+    <label class="field">
+      <span>新密码</span>
+      <input type="password" id="passValue" placeholder="至少 4 位">
+    </label>
+  </div>
+  <div class="modal-foot">
+    <span></span>
+    <button class="primary" id="passSave">保存</button>
+  </div>
+  </div>
+</div>
+
+<!-- picker modal -->
+<div class="modal" id="pickerModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="pickerTitle">选择图片</h3>
+      <button class="link" id="pickerClose">关闭</button>
+    </div>
+    <div id="pickerGrid" class="grid pages"></div>
+    <div class="modal-foot">
+      <span id="pickerCount">已选 0 张</span>
+      <button class="primary" id="pickerConfirm">确认选择</button>
+    </div>
+  </div>
+</div>
+
+<!-- the dialog that cuts a page into two or three pieces -->
+<div class="modal" id="splitModal">
+  <div class="modal-box small">
+    <div class="modal-head">
+      <h3>裁剪页面</h3>
+      <button class="link" id="splitClose">关闭</button>
+    </div>
+    <div class="split-preview">
+      <img id="splitPreview" alt="要裁剪的页面">
+    </div>
+    <p class="hint">这一页里的画会被切成下面这么多份，每一份变成一张新的页面。<span id="splitName"></span></p>
+    <div class="modal-body">
+      <label class="field">
+        <span>切成几份</span>
+        <select id="splitParts">
+          <option value="2">2 份</option>
+          <option value="3">3 份</option>
+        </select>
+      </label>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <button class="primary" id="splitDo">开始裁剪</button>
+    </div>
+  </div>
+</div>
+
+<!-- the dialog that cuts a page by hand -->
+<div class="modal" id="cropModal">
+  <div class="modal-box crop-box">
+    <div class="modal-head">
+      <h3>自定义裁剪</h3>
+      <button class="link" id="cropClose">关闭</button>
+    </div>
+    <p class="hint">在图上拖动鼠标框出要保留的部分，然后点「保存裁剪」。<span id="cropName"></span></p>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImage" alt="要裁剪的页面" draggable="false">
+      <div class="crop-box-sel" id="cropSel">
+        <span class="crop-h nw"></span>
+        <span class="crop-h ne"></span>
+        <span class="crop-h sw"></span>
+        <span class="crop-h se"></span>
+      </div>
+    </div>
+    <div class="crop-toolbar">
+      <label class="inline">
+        宽
+        <input type="number" id="cropW" min="1" step="1" value="100" readonly>
+      </label>
+      <label class="inline">
+        高
+        <input type="number" id="cropH" min="1" step="1" value="100" readonly>
+      </label>
+      <button class="ghost mini" id="cropReset">重置</button>
+      <span class="crop-info" id="cropInfo">拖动框选区域</span>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <button class="primary" id="cropDo">保存裁剪</button>
+    </div>
+  </div>
+</div>
+
+<!-- image viewer with zoom -->
+<div class="viewer" id="imageViewer" hidden>
+  <div class="viewer-bar">
+    <button class="vb" id="viewerZoomOut" title="缩小 (−)">−</button>
+    <span class="viewer-level" id="viewerLevel">100%</span>
+    <button class="vb" id="viewerZoomIn" title="放大 (+)">＋</button>
+    <button class="vb wide" id="viewerFit" title="适应窗口">适应</button>
+    <button class="vb wide" id="viewerActual" title="原始大小">1:1</button>
+    <button class="vb wide" id="viewerDownload" title="下载原图">下载</button>
+    <span class="viewer-spacer"></span>
+    <span class="viewer-name" id="viewerName"></span>
+    <button class="vb" id="viewerClose" title="关闭 (Esc)">×</button>
+  </div>
+  <div class="viewer-stage" id="viewerStage">
+    <div class="viewer-canvas" id="viewerCanvas">
+      <img id="viewerImage" alt="预览">
+    </div>
+  </div>
+</div>
+
+<script src="/static/sidebar.js?v=50"></script>
+<script src="/static/app.js?v=54"></script>
+</body>
+</html>

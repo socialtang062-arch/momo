@@ -1,0 +1,29 @@
+# 绘本生成平台的 Python 依赖
+#
+# 安装：
+#   pip3 install -r requirements.txt
+#
+# 腾讯轻量服务器（Ubuntu 22.04）上还要装中文字体：
+#   apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+
+# --- Web 框架 ---
+fastapi==0.128.8
+uvicorn[standard]==0.39.0
+python-multipart==0.0.20
+
+# --- 图片与 PDF ---
+# PyMuPDF 用来读 PDF、渲染页面、导出分镜表 PDF/PNG
+PyMuPDF==1.26.5
+# Pillow 用来把多张图拼成九宫格
+pillow==11.3.0
+
+# --- Word 脚本导入（可选，服务器装不上也不影响主功能）---
+python-docx==1.2.0
+
+# --- 数据库（生产环境用 PostgreSQL）---
+# 不装这一条时程序会自动退回 SQLite（单机本地开发足够）
+psycopg2-binary==2.9.10
+
+# --- 对象存储（大文件走腾讯云 COS 时需要）---
+# 不装这一条，程序会自动退回本地磁盘，功能不受影响。
+cos-python-sdk-v5==2.14.6

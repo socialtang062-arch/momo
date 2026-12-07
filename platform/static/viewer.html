@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片查看器</title>
+<link rel="stylesheet" href="/static/style.css?v=54">
+</head>
+<body class="viewer-page">
+
+<div class="viewer" id="viewer">
+  <div class="viewer-bar">
+    <button class="vb" id="zoomOut" title="缩小 (−)">−</button>
+    <span class="viewer-level" id="level">100%</span>
+    <button class="vb" id="zoomIn" title="放大 (+)">＋</button>
+    <button class="vb wide" id="fit" title="适应窗口">适应</button>
+    <button class="vb wide" id="actual" title="原始大小">1:1</button>
+    <button class="vb wide" id="download" title="下载原图">下载</button>
+    <span class="viewer-spacer"></span>
+    <span class="viewer-name" id="name"></span>
+    <button class="vb" id="close" title="关闭 (Esc)">×</button>
+  </div>
+  <div class="viewer-stage" id="stage">
+    <div class="viewer-canvas" id="canvas">
+      <img id="image" alt="预览">
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const el = document.getElementById('viewer');
+  const img = document.getElementById('image');
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('canvas');
+  const level = document.getElementById('level');
+
+  // The image to show: ?src=<url>  (defaults to the path itself).
+  const params = new URLSearchParams(location.search);
+  let src = params.get('src');
+  if (!src) {
+    src = location.pathname + location.search;
+  }
+  img.src = src;
+  document.getElementById('name').textContent =
+    decodeURIComponent(src.split('/').pop() || '');
+  document.title = decodeURIComponent(src.split('/').pop() || '图片查看器');
+
+  // The picture hangs from its TOP-LEFT corner, so enlarging it always
+  // shows the first pixel and the scroll area grows to the right/down.
+  const PAD = 16;
+  let scale = 1, fit = true;
+
+  function natural() {
+    return { w: img.naturalWidth || img.width || 0,
+             h: img.naturalHeight || img.height || 0 };
+  }
+
+  function apply() {
+    const { w, h } = natural();
+    img.style.position = 'absolute';
+    img.style.left = PAD + 'px';
+    img.style.top = PAD + 'px';
+    img.style.width = w ? w + 'px' : 'auto';
+    img.style.height = h ? h + 'px' : 'auto';
+    img.style.transformOrigin = 'top left';
+    img.style.transform = 'scale(' + scale + ')';
+    canvas.style.width = Math.ceil(w * scale + PAD * 2) + 'px';
+    canvas.style.height = Math.ceil(h * scale + PAD * 2) + 'px';
+    level.textContent = Math.round(scale * 100) + '%';
+  }
+
+  function setFit() {
+    const { w, h } = natural();
+    if (!w) return;
+    const box = stage.getBoundingClientRect();
+    scale = Math.max(0.02, Math.min(
+      (box.width - PAD * 2) / w,
+      (box.height - PAD * 2) / h
+    ));
+    fit = true; apply();
+    stage.scrollLeft = 0; stage.scrollTop = 0;
+  }
+
+  function setActual() {
+    scale = 1; fit = false; apply();
+    stage.scrollLeft = 0; stage.scrollTop = 0;
+  }
+
+  // Zoom.  With a pointer the picture grows from that point; without one
+  // (the ＋ / − buttons, the keyboard) it grows from its TOP-LEFT corner,
+  // so the picture is always seen from its top-left corner first.
+  function zoom(f, clientX, clientY) {
+    const { w, h } = natural();
+    if (!w) return;
+    const old = scale;
+    const next = Math.min(10, Math.max(0.02, old * f));
+    if (next === old) return;
+    const hasPointer = clientX !== undefined;
+
+    if (!hasPointer) {
+      scale = next; fit = false; apply();
+      stage.scrollLeft = 0; stage.scrollTop = 0;
+      return;
+    }
+
+    const box = stage.getBoundingClientRect();
+    const ax = clientX - box.left + stage.scrollLeft;
+    const ay = clientY - box.top + stage.scrollTop;
+    const k = next / old;
+    const nax = PAD + (ax - PAD) * k;
+    const nay = PAD + (ay - PAD) * k;
+    scale = next; fit = false; apply();
+    stage.scrollLeft = Math.max(0, nax - (clientX - box.left));
+    stage.scrollTop = Math.max(0, nay - (clientY - box.top));
+  }
+
+  img.onload = setFit;
+
+  document.getElementById('zoomIn').onclick = () => zoom(1.25);
+  document.getElementById('zoomOut').onclick = () => zoom(1 / 1.25);
+  document.getElementById('fit').onclick = setFit;
+  document.getElementById('actual').onclick = setActual;
+  document.getElementById('close').onclick = () => {
+    if (history.length > 1) history.back(); else location.href = '/';
+  };
+  document.getElementById('download').onclick = () => {
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = decodeURIComponent(src.split('/').pop() || 'image');
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+  }, { passive: false });
+
+  img.addEventListener('dblclick', () => { if (fit) setActual(); else setFit(); });
+
+  // Drag to pan.
+  let dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+  const canPan = () => stage.scrollWidth > stage.clientWidth + 1
+    || stage.scrollHeight > stage.clientHeight + 1;
+  stage.addEventListener('pointerdown', (e) => {
+    if (!canPan()) return;
+    dragging = true; sx = e.clientX; sy = e.clientY;
+    bx = stage.scrollLeft; by = stage.scrollTop;
+    stage.classList.add('dragging');
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    stage.scrollLeft = bx - (e.clientX - sx);
+    stage.scrollTop = by - (e.clientY - sy);
+  });
+  const end = () => { dragging = false; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { document.getElementById('close').click(); return; }
+    if (e.key === '+' || e.key === '=') { zoom(1.25); e.preventDefault(); return; }
+    if (e.key === '-' || e.key === '_') { zoom(1 / 1.25); e.preventDefault(); return; }
+    if (e.key === '0') { setFit(); e.preventDefault(); return; }
+    if (e.key === '1') { setActual(); e.preventDefault(); return; }
+  });
+
+  window.addEventListener('resize', () => { if (fit) setFit(); });
+})();
+</script>
+</body>
+</html>
