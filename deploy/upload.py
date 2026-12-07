@@ -77,17 +77,26 @@ def send_one(rel):
     local = os.path.join(ROOT, "platform", "workspace", rel)
     remote = posixpath.join(REMOTE_ROOT, rel)
     remote_dir = posixpath.dirname(remote)
-    parent = posixpath.dirname(remote_dir) or "/"
+    # ⚠️ tar 里只有文件名本身（没有目录前缀，因为用了 -C dirname），
+    #    所以解压时必须直接落到 remote_dir（文件所在的完整目录），
+    #    不能落到它的上一级 —— 否则会丢掉项目那一层目录。
     cmd = (
         f"tar -cf - -C {os.path.dirname(local)!r} {os.path.basename(local)!r} "
         f"| ssh {TARGET} "
         f"'sudo mkdir -p {remote_dir!r} && "
-        f"sudo tar -xf - -C {parent!r} && "
+        f"sudo tar -xf - -C {remote_dir!r} && "
         f"sudo chown -R huiben:huiben {REMOTE_ROOT}'"
     )
     r = sh(cmd)
     if r.returncode != 0:
         print(f"  ! 失败 {rel}: {r.stderr.strip()[:120]}")
+        return False
+    # 传完核对一下大小，对不上就当失败（下次重传）
+    check = sh(f"ssh {TARGET} 'stat -c %s {remote!r} 2>/dev/null'")
+    want = os.path.getsize(local)
+    if check.stdout.strip() != str(want):
+        print(f"  ! 大小不对 {rel}: "
+              f"远端 {check.stdout.strip() or '空'} != 本地 {want}")
         return False
     return True
 
