@@ -15,12 +15,16 @@ EnvironmentFile=/etc/huiben/huiben.env
 # 启动命令
 #   --workers 4  ：四个进程一起跑。数据库必须是 PostgreSQL，
 #                  SQLite 在多进程下会互相抢锁。
-#   --timeout 600：生成视频可能要好几分钟，默认 30 秒太短。
+#
+# ⚠️ uvicorn 没有 --timeout 这个选项！写了会直接启动失败：
+#      Error: No such option '--timeout'.
+#    长请求的超时是靠 Nginx 那边的 proxy_read_timeout 管的，
+#    uvicorn 自己只有 --timeout-keep-alive（TCP 空闲连接，不是请求时长）。
 ExecStart=/opt/huiben/.venv/bin/uvicorn platform.app:app \
     --host 127.0.0.1 \
     --port 8000 \
     --workers 4 \
-    --timeout 600 \
+    --timeout-keep-alive 75 \
     --proxy-headers \
     --forwarded-allow-ips='127.0.0.1'
 
@@ -56,6 +60,16 @@ ReadWritePaths=/opt/huiben /var/lib/huiben
 # 临时文件（ffmpeg、PyMuPDF 渲染）也放在 WORK_DIR 里，
 # PrivateTmp=true 让 /tmp 是私有的，所以这里要给一条。
 PrivateTmp=true
+
+# ---------------------------------------------------------------------------
+# 内存上限
+# ---------------------------------------------------------------------------
+# 这台是 2核4G。留 1G 给系统（PostgreSQL、Nginx、sshd），
+# 剩下的给 4 个 worker。一个 worker 处理大 PDF 渲染可能吃掉 500MB，
+# 4 个一起跑就要 2G。超出这个数就让内核杀进程（OOM），服务会重启。
+MemoryMax=2G
+# 视频生成可能要好几分钟，不要杀太早
+MemorySwapMax=1G
 
 # 资源上限：别让一个失控的生成任务把机器吃满
 LimitNOFILE=65535
