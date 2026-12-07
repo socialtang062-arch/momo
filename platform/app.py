@@ -199,8 +199,11 @@ def _split_book_file(name):
 def _serve_book_file(request, folder, name, kind_label="文件"):
     """Send one file of a book, when the caller may see that book.
 
-    The file may live in the object storage; it is fetched from there
-    when it is not on the disk.
+    When the CDN is used the file is fetched from the edge instead of
+    from this server — that keeps a worker free and saves the
+    server's bandwidth.  The redirect goes to a signed address, so the
+    file still cannot be downloaded by anyone who does not have the
+    link.
     """
     book, rest = _split_book_file(name)
     require_project_access(request, book)
@@ -208,6 +211,12 @@ def _serve_book_file(request, folder, name, kind_label="文件"):
     path = os.path.normpath(os.path.join(base, rest))
     if not path.startswith(os.path.normpath(folder)):
         raise HTTPException(400, "非法路径")
+    # The CDN has the file, so the browser can get it from there.
+    key = storage_service.cos_key(path, book)
+    if storage_service.cdn_enabled() and storage_service.in_cos(key):
+        signed = storage_service.cdn_url(key)
+        if signed:
+            return RedirectResponse(url=signed, status_code=302)
     if not os.path.isfile(path):
         # Not on the disk: it may be in the object storage.
         if not storage_service.download(path, book):
@@ -219,7 +228,6 @@ def _serve_book_file(request, folder, name, kind_label="文件"):
 def serve_page(request: Request, name: str):
     """Serve a page image of a book."""
     return _serve_book_file(request, config.PAGES_DIR, name, "页面")
-
 
 @app.get("/files/generated/{name:path}")
 def serve_generated(request: Request, name: str):
@@ -1043,8 +1051,11 @@ def download_single(name: str, request: Request):
     require_project_access(request, project_id)
     safe = os.path.basename(name)
     path = os.path.join(config.project_generated_dir(project_id), safe)
-    if not os.path.exists(path):
+    # The picture may be in the object storage rather than on the disk.
+    found = storage_service.local_path(path, project_id)
+    if not found:
         raise HTTPException(404, "图片不存在")
+    path = found
     entry = _entry_for(safe, project_id)
     download_name = _download_name(safe, entry)
     # The name can be Chinese, and a header only holds latin-1.  The plain
@@ -1684,9 +1695,17 @@ def download_video(request: Request, file: str = ""):
     if not name:
         raise HTTPException(400, "缺少文件名")
     path = os.path.join(video_service.video_dir(project_id), name)
-    if not os.path.isfile(path):
+    # With the CDN the video is fetched from the edge.
+    key = storage_service.cos_key(path, project_id)
+    if storage_service.cdn_enabled() and storage_service.in_cos(key):
+        signed = storage_service.cdn_url(key)
+        if signed:
+            return RedirectResponse(url=signed, status_code=302)
+    # The video may be in the object storage rather than on the disk.
+    found = storage_service.local_path(path, project_id)
+    if not found:
         raise HTTPException(404, "视频不存在")
-    return FileResponse(path, media_type="video/mp4",
+    return FileResponse(found, media_type="video/mp4",
                         filename=name)
 
 
@@ -1696,11 +1715,12 @@ def download_all_videos(request: Request):
     project_id = _project_id_from(request)
     require_project_access(request, project_id)
     folder = video_service.video_dir(project_id)
-    try:
-        names = sorted(n for n in os.listdir(folder)
-                       if n.lower().endswith((".mp4", ".webm", ".mov")))
-    except OSError:
-        names = []
+    # The videos may be in the object storage rather than on the disk, so
+    # the folder is listed in both places.
+    names = storage_service.list_folder(
+        folder, project_id,
+        suffixes=(".mp4", ".webm", ".mov"),
+    )
     if not names:
         raise HTTPException(400, "还没有视频")
 
@@ -1708,8 +1728,9 @@ def download_all_videos(request: Request):
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
         for name in names:
             path = os.path.join(folder, name)
-            if os.path.isfile(path):
-                zf.write(path, arcname=name)
+            found = storage_service.local_path(path, project_id)
+            if found:
+                zf.write(found, arcname=name)
     out = buffer.getvalue()
 
     project = project_service.get_project(project_id) or {}

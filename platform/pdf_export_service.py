@@ -12,6 +12,7 @@ import os
 import fitz  # PyMuPDF
 
 from . import config
+from . import storage_service
 
 # A4 in points.
 PAGE_W, PAGE_H = 595.0, 842.0
@@ -200,7 +201,13 @@ def _shrink(pix, target_width):
 
 
 def _find_image(project_id, name):
-    """Locate a picture of this book on disk."""
+    """Locate a picture of this book on disk.
+
+    The picture may live in the object storage instead of the disk — so
+    when it is not on the disk it is fetched from there.  Without this
+    the exported PDF would have empty frames after the files were moved
+    to COS and the local copies were deleted.
+    """
     if not name:
         return None
     safe = os.path.basename(str(name))
@@ -209,7 +216,7 @@ def _find_image(project_id, name):
         return None
     folder = config.project_generated_dir(project_id)
     path = os.path.join(folder, safe)
-    return path if os.path.exists(path) else None
+    return storage_service.local_path(path, project_id)
 
 
 def build_pdf(rows, images, fields, project_id=None, title="分镜表",

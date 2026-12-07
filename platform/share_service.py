@@ -216,14 +216,21 @@ def _visible_fields(session, cols):
 
 
 def _pdf_bytes(project_id):
-    """The PDF of a book as bytes, or None."""
+    """The PDF of a book as bytes, or None.
+
+    The PDF may be in the object storage rather than on the disk, so it
+    is fetched from there when it is missing.
+    """
     session = project_service.load_session(project_id) or {}
     pdf = session.get("pdf") or {}
     path = pdf.get("path")
-    if not path or not os.path.isfile(path):
+    if not path:
+        return None
+    found = storage_service.local_path(path, project_id)
+    if not found:
         return None
     try:
-        with open(path, "rb") as fh:
+        with open(found, "rb") as fh:
             return fh.read()
     except OSError:
         return None

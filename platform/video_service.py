@@ -25,6 +25,7 @@ import uuid
 from urllib.parse import quote
 
 from . import config, db
+from . import storage_service
 from .apiclient import APIError, download, get_json, post_json, post_multipart
 
 
@@ -227,8 +228,14 @@ def extract_last_frame(video_path, out_path=None, project_id=None):
     Returns the path of the picture, or None when ffmpeg is not there or
     the video cannot be read.
     """
-    if not video_path or not os.path.isfile(video_path):
+    if not video_path:
         return None
+    # The video may be in the object storage rather than on the disk, so
+    # it is fetched before ffmpeg tries to read it.
+    local = storage_service.local_path(video_path, project_id)
+    if not local:
+        return None
+    video_path = local
     if not ffmpeg_available():
         return None
 
@@ -266,24 +273,26 @@ def newest_video_file(project_id=None, exclude=None):
 
     The file that was written last is the newest one, so it is the one
     whose last frame is used as the first frame of the next video.
+
+    The videos may be in the object storage rather than on the disk, so
+    the folder is listed in both places.
     """
     folder = video_dir(project_id)
-    try:
-        names = sorted(os.listdir(folder))
-    except OSError:
-        return None
+    names = storage_service.list_folder(
+        folder, project_id, suffixes=(".mp4", ".webm", ".mov"))
     best = None
     best_stamp = 0
     for name in names:
-        if not name.lower().endswith((".mp4", ".webm", ".mov")):
-            continue
         if exclude and name == exclude:
             continue
         path = os.path.join(folder, name)
         try:
             stamp = os.path.getmtime(path)
         except OSError:
-            continue
+            # Not on the disk: ask the object storage how old it is.
+            stamp = storage_service.cos_modified(path, project_id)
+            if not stamp:
+                continue
         if stamp >= best_stamp:
             best_stamp = stamp
             best = path
@@ -471,6 +480,10 @@ def _find_local_image(image_ref, project_id=None):
 
     Returns the path of the picture, or None when the reference already is
     a URL.
+
+    A picture that is not on the disk may still be in the object storage,
+    so it is fetched from there — otherwise the first frame of the next
+    video would silently be missing after the files were moved to COS.
     """
     if image_ref.startswith(("http://", "https://", "asset://", "data:")):
         return None
@@ -490,6 +503,18 @@ def _find_local_image(image_ref, project_id=None):
     for cand in candidates:
         if cand and os.path.isfile(cand):
             return cand
+    # Not on the disk: it may be in the object storage.  Only the folder
+    # of this book is tried here — the shared folders have no project id.
+    if project_id:
+        for base in (config.project_generated_dir(project_id),
+                     config.project_pages_dir(project_id),
+                     config.project_script_refs_dir(project_id),
+                     config.project_uploads_dir(project_id),
+                     config.project_montages_dir(project_id)):
+            cand = os.path.join(base, os.path.basename(image_ref))
+            found = storage_service.local_path(cand, project_id)
+            if found:
+                return found
     return None
 
 
@@ -668,6 +693,13 @@ def _find_local_video(video_ref, project_id=None, kind=None):
     for cand in folders:
         if cand and os.path.isfile(cand):
             return cand
+    # Not on the disk: it may be in the object storage.
+    for cand in folders:
+        if not cand:
+            continue
+        found = storage_service.local_path(cand, project_id)
+        if found:
+            return found
     return None
 
 

@@ -47,7 +47,15 @@ ProtectHome=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
+# ⚠️ 这里列出的每一个目录都必须真的存在，而且路径要和
+#    /etc/huiben/huiben.env 里的 DATA_DIR / WORK_DIR 对得上。
+#    少了任何一个，服务就会因为写不了数据库而反复崩溃
+#    （systemctl status 里能看到 Permission denied）。
+#    改了 WORK_DIR 之后，要来这里加一条。
 ReadWritePaths=/opt/huiben /var/lib/huiben
+# 临时文件（ffmpeg、PyMuPDF 渲染）也放在 WORK_DIR 里，
+# PrivateTmp=true 让 /tmp 是私有的，所以这里要给一条。
+PrivateTmp=true
 
 # 资源上限：别让一个失控的生成任务把机器吃满
 LimitNOFILE=65535

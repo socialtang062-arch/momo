@@ -6,6 +6,7 @@ import uuid
 from PIL import Image, ImageDraw, ImageFont
 
 from . import config
+from . import storage_service
 
 BG = (242, 242, 245)
 PAD = 24
@@ -28,7 +29,11 @@ def _load_font(size):
 
 
 def _resolve(path, project_id=None):
-    """Find an image file, preferring the folder of this book."""
+    """Find an image file, preferring the folder of this book.
+
+    A file that is not on the disk may still be in the object storage,
+    so it is fetched from there before it is given up on.
+    """
     if os.path.isfile(path):
         return path
     bases = [
@@ -43,6 +48,10 @@ def _resolve(path, project_id=None):
         cand = os.path.join(base, path)
         if os.path.isfile(cand):
             return cand
+        # Not on the disk: it may be in the object storage.
+        found = storage_service.local_path(cand, project_id)
+        if found:
+            return found
     raise FileNotFoundError(path)
 
 
