@@ -312,21 +312,38 @@ POST /api/download/zip          打包下载，body: {"files": [...], "name": "a
 | `seedance-2.0-fast` | Seedance 2.0 快速版 |
 | `seedance-2.0-mini` | Seedance 2.0 省着用版 |
 | `seedance-1-0-pro-fast` | Seedance 1.0 pro fast |
+| `kling-v3` | 可灵 Kling v3 |
+| `kling-v4` | 可灵 Kling v4 |
+| `viduq3-turbo` | Vidu Q3 Turbo |
 | `muse-video-ext` | Meta Muse Video，自带声音 |
 
 **每个模型能做的事不一样**（写在 `platform/video_service.py` 的 `MODEL_SPECS` 里），
 页面的控件会跟着选中的模型变：
 
-| | Seedance 2.0 | 2.0 fast / mini | 1.0 pro fast | Muse |
-|---|---|---|---|---|
-| 时长 | 4–15 秒 | 4–15 秒 | 2–12 秒 | 2–10 秒 |
-| 清晰度 | 480p / 720p / 1080p / 4k | 480p / 720p | 480p / 720p / 1080p | **只有 720p** |
-| 尺寸字段 | `size` | `size` | `aspect_ratio` | **`aspect_ratio`** |
-| 可选比例 | 多一个 21:9 / adaptive | 同左 | 少 adaptive | 少 21:9，多 3:2 / 2:3 |
-| 声音开关 | `generate_audio` | 同左 | 同左 | **没有**（本来就带声音） |
-| 首帧 | 支持 | 支持 | 支持 | **不支持** |
-| 尾帧 | 支持 | 支持 | **不支持** | **不支持** |
-| 参考视频 | 支持 | 支持 | **不支持** | **不支持** |
+| | Seedance 2.0 | 2.0 fast / mini | 1.0 pro fast | Kling v3 | Kling v4 | Vidu Q3 turbo | Muse |
+|---|---|---|---|---|---|---|---|
+| 时长 | 4–15 秒 | 4–15 秒 | 2–12 秒 | 5–10 秒 | 5–10 秒 | 4–8 秒 | 2–10 秒 |
+| 清晰度 | 480p / 720p / 1080p / 4k | 480p / 720p | 480p / 720p / 1080p | 720p / 1080p | 720p / 1080p | 720p / 1080p | **只有 720p** |
+| 尺寸字段 | `size` | `size` | `aspect_ratio` | `aspect_ratio` | `aspect_ratio` | `aspect_ratio` | **`aspect_ratio`** |
+| 可选比例 | 多一个 21:9 / adaptive | 同左 | 少 adaptive | 16:9 / 9:16 / 1:1 | 16:9 / 9:16 / 1:1 | 16:9 / 9:16 / 1:1 | 少 21:9，多 3:2 / 2:3 |
+| 声音开关 | `generate_audio` | 同左 | 同左 | **没有** | **没有** | **没有** | **没有**（本来就带声音） |
+| 首帧 | 支持 | 支持 | 支持 | 支持 | 支持 | 支持 | **不支持** |
+| 尾帧 | 支持 | 支持 | **不支持** | **不支持** | 支持 | 支持 | **不支持** |
+| 参考视频 | 支持 | 支持 | **不支持** | **不支持** | **不支持** | **不支持** | **不支持** |
+
+> ⚠️ **Kling / Vidu 那几列是按保守估计写的，还没实测过。**
+> 原则是「宁可少声明」：声明多了请求会被网关拒掉，声明少了只是少一个按钮。
+> 试过之后按下面的现象去 `MODEL_SPECS` 里调：
+>
+> | 现象 | 改哪个字段 |
+> |---|---|
+> | 时长被拒（太长/太短） | `duration_min` / `duration_max` |
+> | 某个清晰度被拒 | `resolutions` |
+> | 首帧被拒 | `frame_roles` 去掉 `first_frame` |
+> | 报 `unexpected field: size` | `size_field` 改成 `aspect_ratio`（或反过来） |
+> | 报 `unexpected field: generate_audio` | `audio_field` 设成 `None` |
+> | 能接更多参考图 | `max_refs` |
+> | 能接参考视频 | `supports_video_refs` 改成 `True` |
 
 选到不支持某个功能的模型时，对应的按钮会**自动隐藏**，并在上方提示一行字
 （首帧和尾帧是分开判断的 —— 1.0 pro fast 能用首帧、不能用尾帧）。

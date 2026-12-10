@@ -4627,6 +4627,9 @@ const VIDEO_MODELS = [
   { id: 'seedance-2.0', label: 'seedance-2.0（推荐）' },
   { id: 'seedance-2.0-fast', label: 'seedance-2.0-fast（快）' },
   { id: 'seedance-2.0-mini', label: 'seedance-2.0-mini（省）' },
+  { id: 'kling-v3', label: 'kling-v3（可灵）' },
+  { id: 'kling-v4', label: 'kling-v4（可灵）' },
+  { id: 'viduq3-turbo', label: 'viduq3-turbo（Vidu）' },
 ];
 
 /* Fill the model box. */

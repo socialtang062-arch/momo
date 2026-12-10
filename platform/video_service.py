@@ -45,6 +45,9 @@ VIDEO_MODELS = [
     {"id": "seedance-2.0-fast", "label": "seedance-2.0-fast（快）"},
     {"id": "seedance-2.0-mini", "label": "seedance-2.0-mini（省）"},
     {"id": "seedance-1-0-pro-fast", "label": "seedance-1.0-pro-fast"},
+    {"id": "kling-v3", "label": "kling-v3（可灵）"},
+    {"id": "kling-v4", "label": "kling-v4（可灵）"},
+    {"id": "viduq3-turbo", "label": "viduq3-turbo（Vidu）"},
     {"id": "muse-video-ext", "label": "muse-video-ext（Meta）"},
 ]
 
@@ -122,6 +125,73 @@ MUSE_MODEL_SPEC = {
     "max_refs": 9,
 }
 
+# --------------------------------------------------------------------------
+# Kling and Vidu
+# --------------------------------------------------------------------------
+#
+# ⚠️ These specs are written conservatively: they only claim what the
+# model almost certainly does.  A spec that claims too much makes the
+# request fail at the gateway ("bad parameter"), while a spec that claims
+# too little only hides a button.  So when in doubt, leave it out.
+#
+# After trying a model once, adjust the numbers below:
+#   - too long / too short is refused  → change duration_min / max
+#   - a resolution is refused         → change resolutions
+#   - the first frame is refused      → empty frame_roles
+#   - "unexpected field size"         → size_field is "size", not
+#                                       "aspect_ratio" (or the reverse)
+#   - "unexpected field generate_audio" → set audio_field to None
+#   - the model takes more pictures   → raise max_refs
+
+# Kling (可灵).  Both versions take a first frame and put the shape into
+# "aspect_ratio".  No sound switch is sent: Kling's audio is a separate
+# feature and sending the field could be refused.
+KLING_V3_SPEC = {
+    "duration_min": 5,
+    "duration_max": 10,
+    "duration_default": 5,
+    "resolutions": ["720p", "1080p"],
+    "resolution_default": "720p",
+    "sizes": ["16:9", "9:16", "1:1"],
+    "size_field": "aspect_ratio",
+    "frame_roles": ["first_frame"],
+    "supports_video_refs": False,
+    "audio_field": None,
+    "max_refs": 1,
+}
+
+# Kling v4 is the newer one: a last frame and a longer video are likely,
+# but still kept modest.
+KLING_V4_SPEC = {
+    "duration_min": 5,
+    "duration_max": 10,
+    "duration_default": 5,
+    "resolutions": ["720p", "1080p"],
+    "resolution_default": "720p",
+    "sizes": ["16:9", "9:16", "1:1"],
+    "size_field": "aspect_ratio",
+    "frame_roles": ["first_frame", "last_frame"],
+    "supports_video_refs": False,
+    "audio_field": None,
+    "max_refs": 1,
+}
+
+# Vidu Q3 turbo.  Vidu makes short videos (4 or 8 seconds are the usual
+# lengths) and knows the first and the last frame.
+VIDU_Q3_TURBO_SPEC = {
+    "duration_min": 4,
+    "duration_max": 8,
+    "duration_default": 4,
+    "resolutions": ["720p", "1080p"],
+    "resolution_default": "720p",
+    "sizes": ["16:9", "9:16", "1:1"],
+    "size_field": "aspect_ratio",
+    "frame_roles": ["first_frame", "last_frame"],
+    "supports_video_refs": False,
+    "audio_field": None,
+    "max_refs": 1,
+}
+
 # The spec of every model that has one of its own.  The models that are
 # not in here use the default one (the Seedance 2.0 way).
 MODEL_SPECS = {
@@ -129,6 +199,9 @@ MODEL_SPECS = {
     "seedance-2.0-fast": SEEDANCE_20_FAST_SPEC,
     "seedance-2.0-mini": SEEDANCE_20_FAST_SPEC,
     "seedance-1-0-pro-fast": SEEDANCE_10_PRO_FAST_SPEC,
+    "kling-v3": KLING_V3_SPEC,
+    "kling-v4": KLING_V4_SPEC,
+    "viduq3-turbo": VIDU_Q3_TURBO_SPEC,
     "muse-video-ext": MUSE_MODEL_SPEC,
 }
 
