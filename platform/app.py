@@ -2518,11 +2518,24 @@ def api_logout():
 
 
 @app.get("/api/auth/me")
-def api_me(request: Request):
-    """Who am I?  Returns {"user": null} when not logged in."""
+def api_me(request: Request, response: Response):
+    """Who am I?  Returns {"user": null} when not logged in.
+
+    The cookie is set again when the caller proved who it is with a
+    header token instead: a picture is loaded by the browser with an
+    `<img>` tag, and that tag can only carry the cookie, never the
+    header.  So a browser whose cookie is gone (another host name was
+    used before, or the cookie was cleared) would show every picture as
+    broken even though it looks logged in.
+    """
     user = current_user(request)
     if not user:
         return {"user": None}
+    token = _token_from_request(request)
+    if token and not request.cookies.get(COOKIE_NAME):
+        response.set_cookie(COOKIE_NAME, token, httponly=True,
+                            samesite="lax",
+                            max_age=auth_service.TOKEN_TTL)
     return {"user": auth_service._public(user)}
 
 
